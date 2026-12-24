@@ -26,6 +26,21 @@ while ! redis-cli -h "$REDIS_HOST" -p ${REDIS_PORT:-6379} ping; do
     sleep 3
 done
 
+# initialize_seat_version
+#
+# The footer reads storage/version, but storage is a named volume that
+# keeps the copy from the image it was first created with. Refresh it from
+# the running image. A failure here must never stop the container.
+function initialize_seat_version() {
+    local image_version="/var/www/seat/version"
+    local volume_version="/var/www/seat/storage/version"
+
+    cmp -s "$image_version" "$volume_version" && return 0
+
+    cp -f "$image_version" "$volume_version" || \
+        echo "Could not update $volume_version, the footer may show an old version" >&2
+}
+
 # install_plugins
 #
 # Installs plugins defined by the SEAT_PLUGINS environment
@@ -107,6 +122,8 @@ function assets_config_cache() {
 }
 
 function update_stack() {
+
+    initialize_seat_version
 
     install_plugins
 
