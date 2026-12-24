@@ -26,28 +26,19 @@ while ! redis-cli -h "$REDIS_HOST" -p ${REDIS_PORT:-6379} ping; do
     sleep 3
 done
 
-
-# Update Seat Version
+# initialize_seat_version
 #
-# This function ensures the Seat Version footer is 
-# always up to date and matches what is deployed.
-SEAT_STORAGE="/var/www/seat/storage"
-IMAGE_VERSION="/var/www/seat/version"
-VOLUME_VERSION="${SEAT_STORAGE}/version"
-
+# The footer reads storage/version, but storage is a named volume that
+# keeps the copy from the image it was first created with. Refresh it from
+# the running image. A failure here must never stop the container.
 function initialize_seat_version() {
-    mkdir -p "$SEAT_STORAGE"
+    local image_version="/var/www/seat/version"
+    local volume_version="/var/www/seat/storage/version"
 
-    if [ ! -f "$IMAGE_VERSION" ]; then
-        echo "Image version file not found: $IMAGE_VERSION" >&2
-        return 1
-    fi
+    cmp -s "$image_version" "$volume_version" && return 0
 
-    # Update the volume only when the version changes.
-    if [ ! -f "$VOLUME_VERSION" ] || ! cmp -s "$IMAGE_VERSION" "$VOLUME_VERSION"; then
-        cp "$IMAGE_VERSION" "$VOLUME_VERSION"
-        echo "Updated $VOLUME_VERSION"
-    fi
+    cp -f "$image_version" "$volume_version" || \
+        echo "Could not update $volume_version, the footer may show an old version" >&2
 }
 
 # install_plugins
@@ -132,6 +123,8 @@ function assets_config_cache() {
 
 function update_stack() {
 
+    initialize_seat_version
+
     install_plugins
 
     # register dev packages if setup
@@ -140,9 +133,6 @@ function update_stack() {
     echo "Dumping the autoloader"
     composer dump-autoload
 
-    # updates seat docker version
-    initialize_seat_version
-    
     # Regenerate the caches and docs
     assets_config_cache
 }

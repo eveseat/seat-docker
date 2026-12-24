@@ -1,17 +1,12 @@
 FROM php:8.4-alpine AS seat-core
 
 # Composer
-#
-# Composer >= 2.11 refuses to install packages affected by known security
-# advisories by default. SeAT 5.x still depends on Laravel 10 (EOL), so the
-# block is disabled to keep the build working.
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin \
-    --filename=composer && hash -r \
-    && composer config -g policy.advisories.block false
+    --filename=composer && hash -r
 
 # Create SeAT package with its dependencies
 COPY version /tmp/seat-version
-RUN composer create-project eveseat/seat:^5.0 --stability dev --no-scripts --no-dev --no-ansi --no-progress --ignore-platform-reqs && \
+RUN composer create-project eveseat/seat:^5.0.3 --no-scripts --no-dev --no-ansi --no-progress --ignore-platform-reqs && \
     composer clear-cache --no-ansi && \
     # Setup the default configuration file \
     cd seat && \
