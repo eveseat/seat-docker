@@ -53,19 +53,33 @@ function install_plugins() {
 
     echo "Processing plugins from SEAT_PLUGINS"
 
-    plugins=$(echo -n ${SEAT_PLUGINS} | sed 's/,/ /g')
-    if [ ! "$plugins" == "" ]; then
+    # Split on commas and whitespace, but keep "package:branch as version" together.
+    local -a words=() plugins=()
+    local i
+    read -r -d '' -a words <<< "${SEAT_PLUGINS//,/ }" || true
+    for ((i = 0; i < ${#words[@]}; i++)); do
+        if [ "${words[i]}" == "as" ] && [ ${#plugins[@]} -gt 0 ]; then
+            i=$((i + 1))
+            plugins[-1]+=" as ${words[i]}"
+        else
+            plugins+=("${words[i]}")
+        fi
+    done
+
+    if [ ${#plugins[@]} -gt 0 ]; then
 
         echo "Installing plugins: ${SEAT_PLUGINS}"
 
         # Why are we doing it like this?
         #   ref: https://github.com/composer/composer/issues/1874
 
-        # Require the plugins from the environment variable.
-        composer require ${plugins} --no-install
-
-        # Update the plugins.
-        composer update ${plugins} --no-scripts --no-dev --no-ansi --no-progress
+        # Require the plugins from the environment variable, then update them.
+        if ! composer require "${plugins[@]}" --no-install || \
+            ! composer update "${plugins[@]}" --no-scripts --no-dev --no-ansi --no-progress; then
+            echo "Could not install SEAT_PLUGINS, see the composer error above." >&2
+            echo "A branch of a core package needs a version, like: eveseat/web:dev-master as 5.0.x-dev" >&2
+            exit 1
+        fi
     fi
 
     echo "Completed plugins processing"
