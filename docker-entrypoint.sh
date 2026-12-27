@@ -58,7 +58,7 @@ function install_plugins() {
     local i
     read -r -d '' -a words <<< "${SEAT_PLUGINS//,/ }" || true
     for ((i = 0; i < ${#words[@]}; i++)); do
-        if [ "${words[i]}" == "as" ] && [ ${#plugins[@]} -gt 0 ]; then
+        if [ "${words[i]}" == "as" ] && [ ${#plugins[@]} -gt 0 ] && [[ "${words[i + 1]}" =~ ^[^/]+$ ]]; then
             i=$((i + 1))
             plugins[-1]+=" as ${words[i]}"
         else
@@ -77,7 +77,9 @@ function install_plugins() {
         if ! composer require "${plugins[@]}" --no-install || \
             ! composer update "${plugins[@]}" --no-scripts --no-dev --no-ansi --no-progress; then
             echo "Could not install SEAT_PLUGINS, see the composer error above." >&2
-            echo "A branch of a core package needs a version, like: eveseat/web:dev-master as 5.0.x-dev" >&2
+            echo "If it is a branch of a core package, add a version the other packages accept, like:" >&2
+            echo "  eveseat/web:dev-master as 5.0.x-dev" >&2
+            echo "  eveseat/services:dev-master as 5.1.x-dev" >&2
             exit 1
         fi
     fi
